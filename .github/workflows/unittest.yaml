@@ -54,6 +54,34 @@ jobs:
           path-to-lcov: coverage.lcov
           flag-name: run-${{ matrix.python-version }}
           parallel: true
+  # uv sync --locked only ever installs the locked redis-py, so this job runs
+  # the suite on the floor that pyproject.toml declares.
+  redis-floor:
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - name: Set up uv
+        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version-file: ".tool-versions"
+          python-version: "3.11"
+      - name: APT Update
+        run: sudo apt-get update -y
+      - name: APT Install
+        run: sudo apt-get install -y --no-install-recommends libjpeg-dev
+      - name: Install remotecv
+        run: uv sync --locked
+      - run: docker compose pull
+      - name: Start Redis
+        run: make run-redis
+      - name: Run Unit Tests
+        run: make unit UV_RUN="uv run --locked --with redis==6.4.0"
   finish:
     needs: build
     runs-on: ubuntu-latest

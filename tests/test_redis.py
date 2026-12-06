@@ -13,6 +13,7 @@ class RedisSingleNodeClientTestCase(TestCase):
         config.redis_database = 0
         config.redis_password = "superpassword"
         config.redis_mode = "single_node"
+        config.redis_sentinel_socket_timeout = 7.5
 
         client = redis_client()
 
@@ -22,6 +23,7 @@ class RedisSingleNodeClientTestCase(TestCase):
         assert connection_kwargs["port"] == 6379
         assert connection_kwargs["db"] == 0
         assert connection_kwargs["password"] == "superpassword"
+        assert connection_kwargs["socket_timeout"] == 7.5
 
     def test_should_connect_to_redis_single_node_no_pass(self):
         config.redis_host = "localhost"
@@ -29,6 +31,7 @@ class RedisSingleNodeClientTestCase(TestCase):
         config.redis_database = 0
         config.redis_password = None
         config.redis_mode = "single_node"
+        config.redis_sentinel_socket_timeout = 7.5
 
         client = redis_client()
         assert client is not None
@@ -37,6 +40,7 @@ class RedisSingleNodeClientTestCase(TestCase):
         assert connection_kwargs["port"] == 6380
         assert connection_kwargs["db"] == 0
         assert connection_kwargs["password"] is None
+        assert connection_kwargs["socket_timeout"] == 7.5
 
 
 class RedisSentinelClientTestCase(TestCase):
@@ -95,6 +99,7 @@ class RedisConnectionMetricsTestCase(TestCase):
         config.redis_database = 0
         config.redis_password = "superpassword"
         config.redis_mode = "single_node"
+        config.redis_sentinel_socket_timeout = 10.0
         context.metrics = mock.Mock()
 
         client = redis_client()

@@ -18,6 +18,7 @@ class UniqueQueueTestCase(TestCase):
         config.redis_database = 0
         config.redis_password = None
         config.redis_mode = "single_node"
+        config.redis_sentinel_socket_timeout = 10.0
 
         self.client = redis_client()
         self.unique_queue = UniqueQueue(server=self.client)

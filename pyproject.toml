@@ -35,7 +35,9 @@ dependencies = [
   "opencv-python-headless>=4.9.0.80,<5",
   "Pillow>=12.3.0,<14",
   "pyres>=1.5,<2",
-  "redis==8.1.0",
+  # thumbor imports remotecv in its own process, so the floor stays at the
+  # lowest redis-py that thumbor accepts.
+  "redis>=5.0.1,<9",
   "sentry-sdk>=1.39.1,<4",
 ]
 

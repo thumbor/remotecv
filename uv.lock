@@ -1240,7 +1240,7 @@ requires-dist = [
     { name = "opencv-python-headless", specifier = ">=4.9.0.80,<5" },
     { name = "pillow", specifier = ">=12.3.0,<14" },
     { name = "pyres", specifier = ">=1.5,<2" },
-    { name = "redis", specifier = "==8.1.0" },
+    { name = "redis", specifier = ">=5.0.1,<9" },
     { name = "sentry-sdk", specifier = ">=1.39.1,<4" },
 ]
 

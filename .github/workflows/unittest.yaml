@@ -54,10 +54,59 @@ jobs:
           path-to-lcov: coverage.lcov
           flag-name: run-${{ matrix.python-version }}
           parallel: true
+  # uv sync --locked only ever installs the locked redis-py, so this job runs
+  # the suite on the floor that pyproject.toml declares.
+  redis-floor:
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - name: Set up uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version-file: ".tool-versions"
+          python-version: "3.11"
+      - name: APT Update
+        run: sudo apt-get update -y
+      - name: APT Install
+        run: sudo apt-get install -y --no-install-recommends libjpeg-dev
+      - name: Install remotecv
+        run: uv sync --locked
+      - run: docker compose pull
+      - name: Start Redis
+        run: make run-redis
+      - name: Read the redis-py floor
+        id: redis-floor
+        run: |
+          uv run --locked python - <<'PY' >> "$GITHUB_OUTPUT"
+          import re
+          import tomllib
+
+          with open("pyproject.toml", "rb") as pyproject:
+              dependencies = tomllib.load(pyproject)["project"]["dependencies"]
+          (floor,) = re.findall(r"^redis>=([\d.]+)", "\n".join(dependencies), re.M)
+          print(f"version={floor}")
+          PY
+      - name: Run Unit Tests
+        env:
+          REDIS_FLOOR: ${{ steps.redis-floor.outputs.version }}
+        run: make unit UV_RUN="uv run --locked --with redis==$REDIS_FLOOR"
+  # GitHub lets a skipped required check through, and finish is skipped when a
+  # job it needs fails, so it always runs and checks their results itself.
   finish:
-    needs: build
+    needs: [build, redis-floor]
+    if: always()
     runs-on: ubuntu-latest
     steps:
+      - name: Require every needed job to succeed
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: jq --exit-status 'all(.[]; .result == "success")' <<< "$NEEDS"
       - name: Coveralls Finished
         uses: coverallsapp/github-action@8d6379e14d29928660c4ba802d8e85393440b329 # v2.3.8
         with:

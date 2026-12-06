@@ -54,9 +54,9 @@ jobs:
           path-to-lcov: coverage.lcov
           flag-name: run-${{ matrix.python-version }}
           parallel: true
-  # uv sync --locked only ever installs the locked redis-py, so this job runs
-  # the suite on the floor that pyproject.toml declares.
-  redis-floor:
+  # uv sync --locked only ever installs the locked redis-py and sentry-sdk, so
+  # this job runs the suite on the floors that pyproject.toml declares.
+  floors:
     runs-on: ubuntu-22.04
     permissions:
       contents: read
@@ -80,8 +80,8 @@ jobs:
       - run: docker compose pull
       - name: Start Redis
         run: make run-redis
-      - name: Read the redis-py floor
-        id: redis-floor
+      - name: Read the redis-py and sentry-sdk floors
+        id: floors
         run: |
           uv run --locked python - <<'PY' >> "$GITHUB_OUTPUT"
           import re
@@ -89,17 +89,19 @@ jobs:
 
           with open("pyproject.toml", "rb") as pyproject:
               dependencies = tomllib.load(pyproject)["project"]["dependencies"]
-          (floor,) = re.findall(r"^redis>=([\d.]+)", "\n".join(dependencies), re.M)
-          print(f"version={floor}")
+          for output, package in (("redis", "redis"), ("sentry", "sentry-sdk")):
+              (floor,) = re.findall(rf"^{package}>=([\d.]+)", "\n".join(dependencies), re.M)
+              print(f"{output}={floor}")
           PY
       - name: Run Unit Tests
         env:
-          REDIS_FLOOR: ${{ steps.redis-floor.outputs.version }}
-        run: make unit UV_RUN="uv run --locked --with redis==$REDIS_FLOOR"
+          REDIS_FLOOR: ${{ steps.floors.outputs.redis }}
+          SENTRY_FLOOR: ${{ steps.floors.outputs.sentry }}
+        run: make unit UV_RUN="uv run --locked --with redis==$REDIS_FLOOR --with sentry-sdk==$SENTRY_FLOOR"
   # GitHub lets a skipped required check through, and finish is skipped when a
   # job it needs fails, so it always runs and checks their results itself.
   finish:
-    needs: [build, redis-floor]
+    needs: [build, floors]
     if: always()
     runs-on: ubuntu-latest
     steps:

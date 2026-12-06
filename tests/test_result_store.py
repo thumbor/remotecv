@@ -21,6 +21,7 @@ class RedisStorageTestCase(TestCase):
         config.redis_database = 0
         config.redis_password = None
         config.redis_mode = "single_node"
+        config.redis_sentinel_socket_timeout = 10.0
         config.redis_key_expire_time = 2
         points = [[0, 1, 2, 3], [0, 2, 3, 4]]
         client = redis_client()

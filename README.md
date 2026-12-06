@@ -117,6 +117,7 @@ are the options you are most likely to use:
 | Redis host                      | `--host`                  | `REDIS_HOST`            | `localhost`                             |
 | Redis port                      | `--port`                  | `REDIS_PORT`            | `6379`                                  |
 | Redis mode                      | `--redis-mode`            | `REDIS_MODE`            | `single_node`                           |
+| Redis socket timeout (seconds)  | `--socket-timeout`        | `REDIS_SENTINEL_SOCKET_TIMEOUT` | `10.0`                          |
 | Redis TTL for stored detections | `--redis-key-expire-time` | `REDIS_KEY_EXPIRE_TIME` | `1209600`                               |
 | Worker timeout                  | `--timeout`               | `DETECTOR_TIMEOUT`      | unset                                   |
 | Worker TTL                      | `--worker-ttl`            | `WORKER_TTL`            | unset                                   |
@@ -135,6 +136,10 @@ are the options you are most likely to use:
 | Clear image metadata            | `--clear-image-metadata`  | `CLEAR_IMAGE_METADATA`  | disabled                                |
 | Max image pixels                | `--max-image-pixels`      | `MAX_IMAGE_PIXELS`      | `89478485` (Pillow default, 0 disables) |
 | Memcached hosts                 | `--memcached-hosts`       | `MEMCACHED_HOSTS`       | `localhost:11211`                       |
+
+The Redis socket timeout applies to both Redis modes, despite the name of its
+variable. The pyres backend refuses to start with five seconds or less, which
+is how long its worker waits on an empty queue before asking again.
 
 Sentry events are tagged with the release `remotecv@<version>` unless the SDK
 detects one on its own, for example from `SENTRY_RELEASE`, the git revision or

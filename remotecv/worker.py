@@ -24,6 +24,8 @@ from remotecv.image import DEFAULT_MAX_IMAGE_PIXELS
 from remotecv.importer import Importer
 from remotecv.utils import SENTINEL, SINGLE_NODE, config, context, redis_client
 
+PYRES_POLL_INTERVAL = 5
+
 
 def start_pyres_worker():
     from remotecv.unique_queue import (  # NOQA pylint: disable=import-outside-toplevel
@@ -37,7 +39,7 @@ def start_pyres_worker():
         server=redis,
         timeout=config.timeout,
     )
-    worker.work()
+    worker.work(interval=PYRES_POLL_INTERVAL)
 
 
 def start_celery_worker():
@@ -185,7 +187,9 @@ def import_modules():
     envvar="REDIS_SENTINEL_SOCKET_TIMEOUT",
     show_envvar=True,
     default=10.0,
-    help="Redis Sentinel socket timeout",
+    type=click.FloatRange(min=0, min_open=True),
+    callback=finite_only,
+    help="Redis socket timeout in seconds",
 )
 @optgroup.group("Celery/SQS Connection Arguments")
 @optgroup.option(
@@ -370,6 +374,24 @@ def import_modules():
 )
 def main(**params):
     """Runs RemoteCV"""
+
+    # redis-py ends a read at the socket timeout, so a BLPOP that waits as
+    # long as that never gets its answer.
+    if (
+        params["backend"] == "pyres"
+        and params["socket_timeout"] <= PYRES_POLL_INTERVAL
+    ):
+        ctx = click.get_current_context()
+        raise click.BadParameter(
+            f"must be above the {PYRES_POLL_INTERVAL} seconds the pyres "
+            "worker waits on an empty queue",
+            ctx=ctx,
+            param=next(
+                param
+                for param in ctx.command.params
+                if param.name == "socket_timeout"
+            ),
+        )
 
     logging.basicConfig(
         level=getattr(logging, params["level"].upper()),

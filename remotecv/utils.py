@@ -107,16 +107,21 @@ def __redis_sentinel_client():
 
 
 def __redis_single_node_client():
+    # pyres waits five seconds on BLPOP, and redis-py 8 gives up on a read
+    # after the same five seconds unless it is told to wait longer:
+    # https://github.com/redis/redis-py/issues/2807
     if config.redis_password:
         return Redis(
             host=config.redis_host,
             port=config.redis_port,
             db=config.redis_database,
             password=config.redis_password,
+            socket_timeout=config.redis_sentinel_socket_timeout,
         )
 
     return Redis(
         host=config.redis_host,
         port=config.redis_port,
         db=config.redis_database,
+        socket_timeout=config.redis_sentinel_socket_timeout,
     )

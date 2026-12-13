@@ -12,7 +12,7 @@ permissions:
   contents: read
 
 jobs:
-  release:
+  build:
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -29,16 +29,35 @@ jobs:
         run: uv build
       - name: Check that the wheel ships every package file
         run: diff <(git ls-files remotecv | sort) <(unzip -Z1 dist/*.whl 'remotecv/*' | sort)
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: dist/
+
+  publish:
+    needs: build
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-22.04
+    environment:
+      name: pypi
+      url: https://pypi.org/p/remotecv
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist/
       - name: Publish a Python distribution to PyPI
-        if: github.event_name != 'pull_request'
         uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
         with:
-          user: __token__
-          password: ${{ secrets.PYPI_API_TOKEN }}
-          skip_existing: true
+          skip-existing: true
 
   docker:
-    needs: release
+    needs: publish
+    # The image installs remotecv from PyPI, so a tag waits for the upload;
+    # publish is skipped on pull requests and the image still builds there.
+    if: ${{ !cancelled() && !failure() }}
     permissions:
       contents: read
       packages: write
